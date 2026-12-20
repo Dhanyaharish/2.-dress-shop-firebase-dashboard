@@ -148,6 +148,7 @@ tr.out td:first-child{border-left:4px solid var(--bad)}
     <button class="nav-btn" data-tab="purchases">Purchases</button>
     <button class="nav-btn" data-tab="sales">Sales</button>
     <button class="nav-btn" data-tab="reports">Reports</button>
+    <button class="nav-btn" data-tab="account">Account</button>
     <button id="logoutBtn" class="nav-btn logout" type="button">Log out</button>
     <div class="side-foot">Saved online and shared by all your devices. Download a backup now and then.</div>
   </aside>
@@ -171,14 +172,32 @@ tr.out td:first-child{border-left:4px solid var(--bad)}
       </div>
       <div class="grid g2">
         <div class="card"><h2>Needs restocking</h2><div id="lowList"></div></div>
-        <div class="card"><h2>Settings &amp; backup</h2>
+      </div>
+
+      <div class="card">
+        <h2>Inventory overview</h2>
+        <p class="muted" style="margin-bottom:10px">Items grouped by category, with supplier, available quantity and prices.</p>
+        <div class="tw"><table>
+          <thead><tr><th>Item</th><th>Category</th><th>Supplier</th><th class="r">Quantity</th><th class="r">Purchase cost</th><th class="r">Selling price</th><th>Status</th></tr></thead>
+          <tbody id="dashStockBody"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- ACCOUNT -->
+    <section id="tab-account" class="tab">
+      <div class="page-head"><h1>Account</h1></div>
+      <div class="grid g2">
+        <div class="card">
+          <h2>Shop settings</h2>
           <form id="settingsForm" autocomplete="off">
             <label><span>Shop name</span><input id="setName" maxlength="60" /></label>
-            <label><span>Low stock alert when pieces are fewer than</span>
-              <input id="setLow" type="number" min="1" step="1" value="3" /></label>
+            <label><span>Low stock alert when quantity is below</span><input id="setLow" type="number" min="1" step="1" value="3" /></label>
             <button class="btn sm" type="submit">Save settings</button>
           </form>
-          <hr style="border:none;border-top:1px solid var(--line);margin:16px 0" />
+        </div>
+        <div class="card">
+          <h2>Backup</h2><p class="muted">Download a copy of your shop data or restore a previous backup.</p>
           <div class="btn-row">
             <button id="exportBtn" class="btn light sm" type="button">Download backup</button>
             <label class="btn light sm" for="importFile" style="margin:0">Restore backup</label>
@@ -186,21 +205,13 @@ tr.out td:first-child{border-left:4px solid var(--bad)}
           </div>
         </div>
       </div>
-      <form id="pwForm" class="card" autocomplete="off" style="max-width:440px">
+      <form id="pwForm" class="card" autocomplete="off" style="max-width:520px">
         <h2>Change password</h2>
-        <label><span>Current password</span><input id="pwCur" type="password" autocomplete="current-password" /></label>
-        <label><span>New password (at least 6 characters)</span><input id="pwNew" type="password" autocomplete="new-password" /></label>
-        <label><span>Confirm new password</span><input id="pwConf" type="password" autocomplete="new-password" /></label>
+        <label><span>Current password</span><input id="pwCur" type="password" required autocomplete="current-password" /></label>
+        <label><span>New password (at least 6 characters)</span><input id="pwNew" type="password" required minlength="6" autocomplete="new-password" /></label>
+        <label><span>Confirm new password</span><input id="pwConf" type="password" required minlength="6" autocomplete="new-password" /></label>
         <button class="btn sm" type="submit">Save password</button>
       </form>
-      <div class="card">
-        <h2>Current stock / inventory overview</h2>
-        <p class="muted" style="margin-bottom:10px">Available quantity for every item. Low-stock status follows your configured alert threshold.</p>
-        <div class="tw"><table>
-          <thead><tr><th>Item</th><th>Category</th><th class="r">Available quantity</th><th>Status</th></tr></thead>
-          <tbody id="dashStockBody"></tbody>
-        </table></div>
-      </div>
     </section>
 
     <!-- STOCK -->
@@ -212,6 +223,7 @@ tr.out td:first-child{border-left:4px solid var(--bad)}
         <div class="grid g3">
           <label><span>Item name</span><input id="itemName" required maxlength="80" /></label>
           <label><span>Category</span><input id="itemCategory" maxlength="40" placeholder="Saree, Kurti, Kids..." /></label>
+          <label><span>Supplier</span><input id="itemSupplier" maxlength="80" placeholder="Supplier name" /></label>
           <label><span>Quantity</span><input id="itemQty" type="number" min="0" step="1" value="0" /></label>
           <label><span>Cost price (₹)</span><input id="itemCost" type="number" min="0" step="any" /></label>
           <label><span>Selling price (₹)</span><input id="itemPrice" type="number" min="0" step="any" /></label>
@@ -224,7 +236,7 @@ tr.out td:first-child{border-left:4px solid var(--bad)}
       <div class="card">
         <input id="stockSearch" type="search" placeholder="Search items or category" style="margin-bottom:12px" />
         <div class="tw"><table>
-          <thead><tr><th>Item</th><th>Category</th><th class="r">Cost</th><th class="r">Price</th><th class="r">Qty</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Item</th><th>Category</th><th>Supplier</th><th class="r">Cost</th><th class="r">Price</th><th class="r">Qty</th><th>Status</th><th></th></tr></thead>
           <tbody id="stockBody"></tbody>
         </table></div>
       </div>
@@ -480,6 +492,18 @@ $("alertBtn").addEventListener("click",function(){
 
 /* ---------- render ---------- */
 function shopTitle(){return data.settings.shopName||"Shop Manager"}
+function supplierFor(item){
+  if(item.supplier)return item.supplier;
+  for(var p=0;p<data.purchases.length;p++){
+    var lines=data.purchases[p].lines||[];
+    for(var j=0;j<lines.length;j++){
+      var line=lines[j];
+      if((line.itemId&&line.itemId===item.id)||String(line.name||"").toLowerCase()===String(item.name||"").toLowerCase())
+        if(data.purchases[p].supplier)return data.purchases[p].supplier;
+    }
+  }
+  return "—";
+}
 function badgeFor(i){return i.qty===0?'<span class="badge bad">Out of stock</span>':
   i.qty<low()?'<span class="badge warn">Low stock</span>':'<span class="badge">OK</span>'}
 
@@ -512,18 +536,18 @@ function renderDash(){
   $("stPieces").textContent=data.items.reduce(function(sum,i){return sum+num(i.qty)},0);
   var l=lowItems();$("stLow").textContent=l.length;
   $("lowList").innerHTML=l.length?l.map(function(i){return '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><div><strong>'+esc(i.name)+'</strong><br><span class="muted">'+esc(i.category||"")+'</span></div><span class="badge '+(i.qty===0?"bad":"warn")+'">'+i.qty+' left</span></div>'}).join(""):'<p class="empty">Nothing is low.</p>';
-  var stock=data.items.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name))});
-  $("dashStockBody").innerHTML=stock.length?stock.map(function(i){return '<tr class="'+(i.qty===0?"out":i.qty<low()?"low":"")+'"><td><strong>'+esc(i.name)+'</strong></td><td>'+esc(i.category||"—")+'</td><td class="r">'+num(i.qty)+'</td><td>'+badgeFor(i)+'</td></tr>'}).join(""):'<tr><td colspan="4" class="empty">No inventory items yet.</td></tr>';
+  var stock=data.items.slice().sort(function(a,b){return String(a.category||"").localeCompare(String(b.category||""))||String(a.name).localeCompare(String(b.name))});
+  $("dashStockBody").innerHTML=stock.length?stock.map(function(i){return '<tr class="'+(i.qty===0?"out":i.qty<low()?"low":"")+'"><td><strong>'+esc(i.name)+'</strong></td><td>'+esc(i.category||"—")+'</td><td>'+esc(supplierFor(i))+'</td><td class="r">'+num(i.qty)+'</td><td class="r">'+money(i.cost)+'</td><td class="r">'+money(i.price)+'</td><td>'+badgeFor(i)+'</td></tr>'}).join(""):'<tr><td colspan="7" class="empty">No inventory items yet.</td></tr>';
 }
 function renderStock(){
   var q=$("stockSearch").value.trim().toLowerCase();
-  var list=data.items.filter(function(i){return !q||(i.name+" "+(i.category||"")).toLowerCase().indexOf(q)>-1})
+  var list=data.items.filter(function(i){return !q||(i.name+" "+(i.category||"")+" "+supplierFor(i)).toLowerCase().indexOf(q)>-1})
     .sort(function(a,b){return a.name.localeCompare(b.name)});
   $("stockBody").innerHTML=list.length?list.map(function(i){
     var c=i.qty===0?"out":i.qty<low()?"low":"";
-    return '<tr class="'+c+'"><td><strong>'+esc(i.name)+'</strong></td><td>'+esc(i.category||"")+'</td><td class="r">'+money(i.cost)+'</td><td class="r">'+money(i.price)+'</td><td class="r">'+i.qty+'</td><td>'+badgeFor(i)+'</td><td>'+
+    return '<tr class="'+c+'"><td><strong>'+esc(i.name)+'</strong></td><td>'+esc(i.category||"")+'</td><td>'+esc(supplierFor(i))+'</td><td class="r">'+money(i.cost)+'</td><td class="r">'+money(i.price)+'</td><td class="r">'+i.qty+'</td><td>'+badgeFor(i)+'</td><td>'+
       '<button class="link" data-a="add" data-id="'+i.id+'">+ Stock</button><button class="link" data-a="edit" data-id="'+i.id+'">Edit</button><button class="link danger" data-a="del" data-id="'+i.id+'">Delete</button></td></tr>'}).join("")
-    :'<tr><td colspan="7" class="empty">'+(data.items.length?"No match.":"No items yet. Add one above or record a purchase.")+'</td></tr>';
+    :'<tr><td colspan="8" class="empty">'+(data.items.length?"No match.":"No items yet. Add one above or record a purchase.")+'</td></tr>';
   $("itemsList").innerHTML=data.items.map(function(i){return '<option value="'+esc(i.name)+'">'}).join("");
 }
 function renderSaleSelect(){
@@ -573,7 +597,7 @@ $("settingsForm").addEventListener("submit",function(e){
 function resetItem(){$("itemForm").reset();$("itemId").value="";$("itemQty").value="0";$("itemFormTitle").textContent="Add item";$("itemCancel").hidden=true}
 $("itemForm").addEventListener("submit",function(e){
   e.preventDefault();
-  var f={name:$("itemName").value.trim(),category:$("itemCategory").value.trim(),
+  var f={name:$("itemName").value.trim(),category:$("itemCategory").value.trim(),supplier:$("itemSupplier").value.trim(),
     cost:Math.max(0,num($("itemCost").value)),price:Math.max(0,num($("itemPrice").value)),
     qty:Math.max(0,Math.floor(num($("itemQty").value)))};
   if(!f.name){toast("Enter an item name");return}
@@ -591,7 +615,7 @@ $("stockBody").addEventListener("click",function(e){
     var v=parseInt(prompt('How many pieces to add to "'+item.name+'"?',"1"),10);
     if(v>0){item.qty+=v;save();renderAll()}
   }else if(b.dataset.a==="edit"){
-    $("itemId").value=item.id;$("itemName").value=item.name;$("itemCategory").value=item.category||"";
+    $("itemId").value=item.id;$("itemName").value=item.name;$("itemCategory").value=item.category||"";$("itemSupplier").value=item.supplier||supplierFor(item)||"";
     $("itemCost").value=item.cost||"";$("itemPrice").value=item.price||"";$("itemQty").value=item.qty;
     $("itemFormTitle").textContent="Edit item";$("itemCancel").hidden=false;window.scrollTo(0,0);
   }else if(b.dataset.a==="del"){
@@ -634,8 +658,8 @@ $("purForm").addEventListener("submit",function(e){
     var saved=[],total=0,becameLow=[];
     lines.forEach(function(l){
       var it=data.items.find(function(i){return i.name.toLowerCase()===l.name.toLowerCase()});
-      if(it){it.qty+=l.qty;if(l.cost)it.cost=l.cost;if(l.sell)it.price=l.sell}
-      else{it={id:uid(),name:l.name,category:"",cost:l.cost,price:l.sell,qty:l.qty};data.items.push(it)}
+      if(it){it.qty+=l.qty;it.supplier=$("purSupplier").value.trim()||it.supplier||"";if(l.cost)it.cost=l.cost;if(l.sell)it.price=l.sell}
+      else{it={id:uid(),name:l.name,category:"",supplier:$("purSupplier").value.trim(),cost:l.cost,price:l.sell,qty:l.qty};data.items.push(it)}
       saved.push({itemId:it.id,name:it.name,qty:l.qty,cost:l.cost});total+=l.qty*l.cost;
     });
     data.purchases.unshift({id:uid(),date:$("purDate").value||today(),supplier:$("purSupplier").value.trim(),

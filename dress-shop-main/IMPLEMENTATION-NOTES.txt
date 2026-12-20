@@ -1,0 +1,24 @@
+DRESS SHOP DASHBOARD UPDATE
+
+Primary page: index21.html
+
+What changed:
+- index21.html now uses the existing Firebase Authentication + Cloud Firestore implementation from manager-firebase.html instead of browser-only LocalStorage/IndexedDB.
+- Dashboard summaries: today, Monday-Sunday week, and calendar month; each shows revenue and sale-entry count.
+- Dashboard stock overview at the bottom lists each item, category, available quantity, and low/out-of-stock status.
+- Purchase bill input supports image selection and requests the rear camera on supported mobile browsers.
+- Bill images continue to use the existing Firestore photos/{photoId} document with a dataUrl field; purchases continue to use photoId.
+- Images are resized/re-encoded as JPEG and capped at 700,000 data-URL characters before Firestore write. The write is awaited before purchase save continues.
+- Broken bill image references show a text fallback.
+
+Firebase:
+- No Firebase Storage SDK or Storage bucket is used.
+- No Firestore collection creation is required: items, sales, purchases, photos, and settings are existing collections.
+- Keep the currently published email-restricted Firestore rules. Do not publish the deny-all rule.
+- Current implementation relies on the configured Firebase project and email/password authentication already present in manager-firebase.html.
+
+Important:
+- The source ZIP does not contain index.html. Visual comparison against index.html therefore remains pending.
+- Existing localStorage / IndexedDB data from the old index21.html is not automatically migrated. Export/back up any local-only data before replacing the old page.
+- Sales counts are sale-entry counts, not distinct customer bills, because the current sales schema stores one product-sale entry per record.
+- Firestore document maximum is 1 MiB; the image data URL is capped at 700,000 characters to leave room for document overhead.
